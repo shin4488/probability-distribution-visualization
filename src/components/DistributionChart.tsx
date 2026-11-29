@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { HistogramResult } from '../domain/sampling';
-import { buildDensityPoints, buildHistogram } from '../domain/sampling';
+import { buildDensityPoints, buildHistogram, densityAxisMax } from '../domain/sampling';
 import type { DistributionDef, ParamValues } from '../domain/types';
 import type { Theme } from '../state/appState';
 import { Chart, readChartColors } from './chartTheme';
@@ -31,19 +31,6 @@ function integerTicks(scale: { min: number; max: number; ticks: { value: number 
   scale.ticks = ticks;
 }
 
-/**
- * ベータ分布のα<1などで端点近くの密度が発散すると、山の本体が潰れて読めなくなる。
- * 大部分の点に対して桁違いに大きい値があるときだけy軸の上限を抑える。
- */
-function yAxisMax(points: XY[]): number | undefined {
-  const ys = points.map((p) => p.y).filter((y) => Number.isFinite(y));
-  if (ys.length === 0) return undefined;
-  const sorted = [...ys].sort((a, b) => a - b);
-  const p98 = sorted[Math.floor(sorted.length * 0.98)];
-  const max = sorted[sorted.length - 1];
-  return max > p98 * 3 ? p98 * 1.5 : undefined;
-}
-
 export function DistributionChart({ def, params, histogram, theme, labels }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<Chart | null>(null);
@@ -61,7 +48,7 @@ export function DistributionChart({ def, params, histogram, theme, labels }: Pro
 
     const { min, max } = def.plotRange(params);
     const isDiscrete = def.kind === 'discrete';
-    const suggestedMax = yAxisMax(densityPoints);
+    const suggestedMax = densityAxisMax(def, densityPoints);
 
     const densityDataset = isDiscrete
       ? {
