@@ -83,3 +83,22 @@ export function buildDensityPoints(
   }
   return points;
 }
+
+/**
+ * PDF/PMFのグラフのy軸の上限を返す。undefinedなら上限を指定せず、描画側の自動調整に任せる。
+ * 連続分布では、ベータ分布のα<1などで端点近くの密度が発散すると、山の本体が潰れて読めなくなる。
+ * 大部分の点に対して桁違いに大きい値があるときだけ上限を抑える。
+ * 離散分布の確率は1を超えず、飛び抜けて高い棒はその値に確率が集中していることを表すため、上限を抑えない。
+ */
+export function densityAxisMax(
+  def: DistributionDef,
+  points: { x: number; y: number }[],
+): number | undefined {
+  if (def.kind === 'discrete') return undefined;
+  const ys = points.map((p) => p.y).filter((y) => Number.isFinite(y));
+  if (ys.length === 0) return undefined;
+  const sorted = [...ys].sort((a, b) => a - b);
+  const p98 = sorted[Math.floor(sorted.length * 0.98)];
+  const max = sorted[sorted.length - 1];
+  return max > p98 * 3 ? p98 * 1.5 : undefined;
+}
