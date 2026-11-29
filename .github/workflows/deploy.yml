@@ -12,10 +12,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# 既定は読み取りのみにし、Pagesへの公開に必要な権限はdeployジョブだけに付ける。
+# buildジョブは依存パッケージのコードを実行するため、公開の権限を渡さない。
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -40,6 +40,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
